@@ -96,9 +96,14 @@ fi
 ## https://unix.stackexchange.com/questions/571037/check-for-non-empty-string-in-the-shell-instead-of-z
 if [[ -n $versionLinux ]] ; then
 
-## only works for Rocky 9.x
+
+## Tested with Rocky 9 & 10 for generating vault-paths from kernel release names
 RockyVersionStep=$(echo $versionLinux | cut -d '.' -f 6)
-RockyVersion=9.$(echo $RockyVersionStep | cut -d '_' -f 2)
+## replace _ with . for version number
+RockyVersioStep2="${RockyVersionStep//_/.}"
+## move to new implementation, start at position 3 (0 based array)
+RockyVersion="${RockyVersioStep2:2}"
+
 
 ## check if the file already exists, only download if not
 ## no need to download if we use the latest kernel -> kernel-devel is already installed
@@ -106,7 +111,7 @@ if [ ! -f /build/kernel-devel-$versionLinux.rpm ] && [  ${#versionLinux} -gt 0 ]
 then
 cd /build
 #http://d.rockylinux.org/vault/rocky/9.0/devel/x86_64/os/Packages/k/kernel-devel-5.14.0-70.30.1.el9_0.x86_64.rpm
-wget http://d.rockylinux.org/vault/rocky/$RockyVersion/devel/x86_64/os/Packages/k/kernel-devel-$versionLinux.rpm
+wget http://dl.rockylinux.org/vault/rocky/$RockyVersion/devel/x86_64/os/Packages/k/kernel-devel-$versionLinux.rpm
 fi
 
 ## install kernel-devel
@@ -127,10 +132,10 @@ fi
 #wget http://d.rockylinux.org/vault/rocky/$RockyVersion/devel/x86_64/os/Packages/k/kernel-rpm-macros-$versionLinux.rpm
 #fi
 if [ ! -f /build/kernel-debuginfo-$versionLinux.rpm ]; then
-wget http://d.rockylinux.org/vault/rocky/$RockyVersion/devel/x86_64/os/Packages/k/kernel-core-$versionLinux.rpm
+wget http://dl.rockylinux.org/vault/rocky/$RockyVersion/devel/x86_64/os/Packages/k/kernel-core-$versionLinux.rpm
 fi
 if [ ! -f /build/kernel-debuginfo-$versionLinux.rpm ]; then
-wget http://d.rockylinux.org/vault/rocky/$RockyVersion/BaseOS/x86_64/debug/tree/Packages/k/kernel-debuginfo-$versionLinux.rpm
+wget http://dl.rockylinux.org/vault/rocky/$RockyVersion/BaseOS/x86_64/debug/tree/Packages/k/kernel-debuginfo-$versionLinux.rpm
 fi
 if [ ! -f /build/kernel-debuginfo-common-x86_64-$versionLinux.rpm ]; then
 wget http://dl.rockylinux.org/vault/rocky/$RockyVersion/devel/x86_64/debug/tree/Packages/k/kernel-debuginfo-common-x86_64-$versionLinux.rpm
@@ -139,10 +144,10 @@ if [ ! -f /build/kernel-modules-$versionLinux.rpm ]; then
 wget http://d.rockylinux.org/vault/rocky/$RockyVersion/devel/x86_64/os/Packages/k/kernel-modules-$versionLinux.rpm
 fi
 if [ ! -f /build/kernel-modules-core-$versionLinux.rpm ]; then
-wget http://d.rockylinux.org/vault/rocky/$RockyVersion/devel/x86_64/os/Packages/k/kernel-modules-core-$versionLinux.rpm
+wget http://dl.rockylinux.org/vault/rocky/$RockyVersion/devel/x86_64/os/Packages/k/kernel-modules-core-$versionLinux.rpm
 fi
 if [ ! -f /build/kernel-$versionLinux.rpm ]; then
-wget http://d.rockylinux.org/vault/rocky/$RockyVersion/BaseOS/x86_64/os/Packages/k/kernel-$versionLinux.rpm
+wget http://dl.rockylinux.org/vault/rocky/$RockyVersion/BaseOS/x86_64/os/Packages/k/kernel-$versionLinux.rpm
 fi
 
 dnf install -y kernel-rpm-macros
