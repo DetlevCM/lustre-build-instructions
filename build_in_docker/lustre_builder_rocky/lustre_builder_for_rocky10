@@ -36,6 +36,9 @@ RUN dnf install -y keyutils keyutils-libs keyutils-libs-devel
 RUN dnf config-manager --set-enabled highavailability
 RUN dnf install -y resource-agents
 
+## seem to be missing in 10.3
+RUN dnf install -y checkpolicy
+
 ## as we copy git repos around
 RUN git config --global --add safe.directory '*'
 
@@ -46,14 +49,13 @@ WORKDIR /build
 ENV BuilderOptions=""
 
 ## for debugging, set entrypoint to bash for use set to ./build-rocky.bash
-#ENTRYPOINT bash
 ENTRYPOINT ./build-rocky.bash $BuilderOptions
 
 ## Build with:
 ## docker build . -f lustre_builder_for_rocky10 -t lustre_builder_for_rocky10
 ##
 ## debug with
-## docker run -it  --volume ./build:/build  lustre_builder_for_rocky10
+## docker run --entrypoint bash -it  --volume ./build:/build  lustre_builder_for_rocky10
 ##
 ## run with
 ## docker run  --volume ./build:/build  lustre_builder_for_rocky10

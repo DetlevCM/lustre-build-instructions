@@ -46,14 +46,13 @@ WORKDIR /build
 ENV BuilderOptions=""
 
 ## for debugging, set entrypoint to bash for use set to ./build-rocky.bash
-#ENTRYPOINT bash
 ENTRYPOINT ./build-rocky.bash $BuilderOptions
 
 ## Build with:
 ## docker build . -f lustre_builder_for_rocky9 -t lustre_builder_for_rocky9
 ##
 ## debug with
-## docker run -it  --volume ./build:/build  lustre_builder_for_rocky9
+## docker run --entrypoint bash  -it  --volume ./build:/build  lustre_builder_for_rocky9
 ##
 ## run with
 ## docker run  --volume ./build:/build  lustre_builder_for_rocky9
