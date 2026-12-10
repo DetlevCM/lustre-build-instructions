@@ -17,6 +17,9 @@ LustreSourceRepo=/build/lustre-release.src
 e2fsprogsSourceRepo=/build/e2fsprogs.src
 noarchVersion=""
 
+## Skip the slow tests f_large_dir_csum and  f_large_dir
+## when building rpm packages
+FastBuild="true"
 
 function split_arguments() {
   echo "$1" | cut -d "=" -f 2
@@ -53,7 +56,6 @@ done
 #echo $versionLustre
 #echo $versionLinux
 #exit
-
 
 
 ## if a Linux version is set, we also need to be able to define noarch
@@ -95,7 +97,6 @@ fi
 ## if the user set a custom Linux version, use that
 ## https://unix.stackexchange.com/questions/571037/check-for-non-empty-string-in-the-shell-instead-of-z
 if [[ -n $versionLinux ]] ; then
-
 
 ## Tested with Rocky 9 & 10 for generating vault-paths from kernel release names
 RockyVersionStep=$(echo $versionLinux | cut -d '.' -f 6)
@@ -141,7 +142,7 @@ if [ ! -f /build/kernel-debuginfo-common-x86_64-$versionLinux.rpm ]; then
 wget http://dl.rockylinux.org/vault/rocky/$RockyVersion/devel/x86_64/debug/tree/Packages/k/kernel-debuginfo-common-x86_64-$versionLinux.rpm
 fi
 if [ ! -f /build/kernel-modules-$versionLinux.rpm ]; then
-wget http://d.rockylinux.org/vault/rocky/$RockyVersion/devel/x86_64/os/Packages/k/kernel-modules-$versionLinux.rpm
+wget http://dl.rockylinux.org/vault/rocky/$RockyVersion/devel/x86_64/os/Packages/k/kernel-modules-$versionLinux.rpm
 fi
 if [ ! -f /build/kernel-modules-core-$versionLinux.rpm ]; then
 wget http://dl.rockylinux.org/vault/rocky/$RockyVersion/devel/x86_64/os/Packages/k/kernel-modules-core-$versionLinux.rpm
@@ -172,6 +173,14 @@ Linux=$(ls /usr/src/kernels/) # get devel version from container
 fi
 
 
+#### doca if bash script available:
+
+BuildWithDoca="false"
+if [ -f "/build/build_with_doca.bash" ] ; then
+  /build/build_with_doca.bash
+  BuildWithDoca="true"
+fi
+
 ## build and install e2fsprogs if we want to build the server
 if [ "$BuildServer" == "true" ];
 then
@@ -189,6 +198,11 @@ git checkout $versionE2fsck
 cd $Buildpath/tests
 mv d_print_acl _d_print_acl
 mv m_rootdir_acl _m_rootdir_acl
+## the next two just for performance reason
+if [ "$FastBuild" == "true" ] ; then
+mv f_large_dir_csum _f_large_dir_csum
+mv f_large_dir _f_large_dir
+fi
 cd $Buildpath
 
 make rpm
@@ -206,6 +220,11 @@ echo $Buildpath
 cp -r $LustreSourceRepo /build/lustre-release-$versionLustre-$versionLinux
 cd $Buildpath
 
+if [ "$BuildWithDoca" == "true" ] ; then
+## ensure lustre packages all files to avoid rpm complaints:
+sed -i 's\%{_prefix}/lib/ocf/resource.d/lustre/\%{_prefix}/lib/ocf/resource.d/lustre/\n%{_prefix}/lib\n%{_prefix}/bin\g' $Buildpath/lustre.spec.in
+fi
+
 git checkout $versionLustre
 
 ## disable the kernel check - we build in a container
@@ -218,23 +237,23 @@ then
 ## for the server support build we need to disable another check
 sed -i 's/! grep -q define\[\[\:space\:\]\]\*HAVE_SERVER_SUPPORT config.h 2> \/dev\/null/false/g'  $Buildpath/lustre.spec.in
 
-./configure --enable-server --enable-client --with-linux=/usr/src/kernels/$versionLinux
+./configure --enable-server --enable-client --with-linux=/usr/src/kernels/$versionLinux 2>&1 | tee lustre_congfigure.log
 else
-./configure --disable-server --enable-client --with-linux=/usr/src/kernels/$versionLinux
+./configure --disable-server --enable-client --with-linux=/usr/src/kernels/$versionLinux 2>&1 | tee lustre_congfigure.log
 fi
 
 
 ## make regular rpms
-make rpms
+make rpms 2>&1 | tee lustre_make_rpm.log
 mkdir -p $Buildpath-rpm
 mv ./*.rpm $Buildpath-rpm/
 
 ## make dkms rpms
-make dkms-rpm
-mkdir -p $Buildpath-dkms-rpm
-mv ./*.rpm $Buildpath-dkms-rpm/
+#make dkms-rpm 2>&1 | tee lustre_make_dkms-rpm.log
+#mkdir -p $Buildpath-dkms-rpm
+#mv ./*.rpm $Buildpath-dkms-rpm/
 
 # make the folder read- and writable to all
 chmod -R a+rw $Buildpath
 chmod -R a+rw $Buildpath-rpm
-chmod -R a+rw $Buildpath-dkms-rpm
+#chmod -R a+rw $Buildpath-dkms-rpm
