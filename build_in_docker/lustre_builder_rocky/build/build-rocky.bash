@@ -222,7 +222,7 @@ cd $Buildpath
 
 if [ "$BuildWithDoca" == "true" ] ; then
 ## ensure lustre packages all files to avoid rpm complaints:
-sed -i 's\%{_prefix}/lib/ocf/resource.d/lustre/\%{_prefix}/lib/ocf/resource.d/lustre/\n%{_prefix}/lib\n%{_prefix}/bin\g' $Buildpath/lustre.spec.in
+sed -i 's#%{_prefix}/lib/ocf/resource.d/lustre/#%{_prefix}/lib/ocf/resource.d/lustre/\n%{_prefix}/lib\n%{_prefix}/bin#g' $Buildpath/lustre.spec.in
 fi
 
 git checkout $versionLustre
@@ -231,8 +231,7 @@ git checkout $versionLustre
 sed -i 's/BuildRequires: kernel >= /#BuildRequires: kernel >= /g' $Buildpath/lustre.spec.in
 
 ./autogen.sh
-if [ "$BuildServer" == "true" ];
-then
+if [ "$BuildServer" == "true" ]; then
 
 ## for the server support build we need to disable another check
 sed -i 's/! grep -q define\[\[\:space\:\]\]\*HAVE_SERVER_SUPPORT config.h 2> \/dev\/null/false/g'  $Buildpath/lustre.spec.in
