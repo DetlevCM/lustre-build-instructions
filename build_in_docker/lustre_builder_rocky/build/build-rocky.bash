@@ -106,11 +106,21 @@ RockyVersioStep2="${RockyVersionStep//_/.}"
 RockyVersion="${RockyVersioStep2:2}"
 
 
+CleanupSrcModules="true"
+if [ $CleanupSrcModules == "true" ] ; then
+## remove traces of previous packages:
+dnf remove -y kernel-devel kernel-core kernel-modules kernel-modules-core
+## clean out any remnants
+rm -rf /usr/src/kernels/*
+rm -rf /lib/modules/5.*/
+rm -rf /lib/modules/6.*/
+fi
+
+
 ## check if the file already exists, only download if not
 ## no need to download if we use the latest kernel -> kernel-devel is already installed
 if [ ! -f /build/kernel-devel-$versionLinux.rpm ] && [  ${#versionLinux} -gt 0 ] ;
 then
-cd /build
 #http://d.rockylinux.org/vault/rocky/9.0/devel/x86_64/os/Packages/k/kernel-devel-5.14.0-70.30.1.el9_0.x86_64.rpm
 wget http://dl.rockylinux.org/vault/rocky/$RockyVersion/devel/x86_64/os/Packages/k/kernel-devel-$versionLinux.rpm
 fi
@@ -155,6 +165,8 @@ dnf install -y kernel-rpm-macros
 # doesn't seem to be kernel dependent:
 # /build/kernel-rpm-macros-$versionLinux.rpm \
 
+
+cd /build
 
 dnf install -y \
 /build/kernel-core-$versionLinux.rpm \
@@ -220,25 +232,44 @@ echo $Buildpath
 cp -r $LustreSourceRepo /build/lustre-release-$versionLustre-$versionLinux
 cd $Buildpath
 
+git checkout $versionLustre
+git status
+
+
 if [ "$BuildWithDoca" == "true" ] ; then
 ## ensure lustre packages all files to avoid rpm complaints:
 sed -i 's#%{_prefix}/lib/ocf/resource.d/lustre/#%{_prefix}/lib/ocf/resource.d/lustre/\n%{_prefix}/lib\n%{_prefix}/bin#g' $Buildpath/lustre.spec.in
 fi
 
-git checkout $versionLustre
-
 ## disable the kernel check - we build in a container
 sed -i 's/BuildRequires: kernel >= /#BuildRequires: kernel >= /g' $Buildpath/lustre.spec.in
 
 ./autogen.sh
+
+ConfigArgs=""
+ConfigArgs +=" --with-linux=/usr/src/kernels/$versionLinux"
+
 if [ "$BuildServer" == "true" ]; then
 
 ## for the server support build we need to disable another check
 sed -i 's/! grep -q define\[\[\:space\:\]\]\*HAVE_SERVER_SUPPORT config.h 2> \/dev\/null/false/g'  $Buildpath/lustre.spec.in
 
-./configure --enable-server --enable-client --with-linux=/usr/src/kernels/$versionLinux 2>&1 | tee lustre_congfigure.log
+
+if [ "$BuildWithDoca" == "true" ] ; then
+  ConfigArgs +=" --with-o2ib=/usr/src/mlnx-ofa_kernel-2610.0.60-1"
+fi
+
+./configure \
+  --enable-server \
+  --enable-client \
+    $ConfigArgs \
+    2>&1 | tee lustre_congfigure.log
 else
-./configure --disable-server --enable-client --with-linux=/usr/src/kernels/$versionLinux 2>&1 | tee lustre_congfigure.log
+./configure \
+  --disable-server \
+  --enable-client \
+    $ConfigArgs \
+    2>&1 | tee lustre_congfigure.log
 fi
 
 
