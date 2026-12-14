@@ -10,7 +10,8 @@ then
 dnf install -y /build/doca/doca-host-3.6.0-070000_26.10_rhel10.x86_64.rpm
 fi
 
-dnf install -y doca-all
+#dnf install -y doca-all
+dnf install -y  mlnx-ofa_kernel-source mlnx-ofa_kernel-devel
 
 ## not a good setup, limits to one install at a time
 ## risks of name collision otherwise
