@@ -138,6 +138,15 @@ fi
 fi
 
 
+#### doca if bash script available:
+
+BuildWithDoca="false"
+if [ -f "/build/build_with_doca.bash" ] ; then
+  /build/build_with_doca.bash
+  BuildWithDoca="true"
+fi
+
+
 ## build and install e2fsprogs if we want to build the server
 if [ "$BuildServer" == "true" ];
 then
@@ -177,7 +186,12 @@ cd $Buildpath
 echo $(pwd)
 
 git checkout $versionLustre
+git status
 
+if [ "$BuildWithDoca" == "true" ] ; then
+## ensure lustre packages all files to avoid rpm complaints:
+sed -i 's#%{_prefix}/lib/ocf/resource.d/lustre/#%{_prefix}/lib/ocf/resource.d/lustre/\n%{_prefix}/lib\n%{_prefix}/bin#g' $Buildpath/lustre.spec.in
+fi
 
 ## Leap 16.0 needs some spefici tweaks:
 n=$(grep -wic 'PRETTY_NAME="openSUSE Leap 16.' /etc/os-release)
@@ -195,26 +209,38 @@ sed -i 's/BuildRequires: kernel >= /#BuildRequires: kernel >= /g' $Buildpath/lus
 
 ./autogen.sh
 
+ConfigArgs=" --enable-client"
+ConfigArgs+=" --with-linux=/usr/src/$versionLinux --with-linux-obj=/usr/src/$versionLinux-obj/x86_64/default"
+
+if [ "$BuildWithDoca" == "true" ] ; then
+  ConfigArgs+=" --enable-multiple-lnds=yes"
+  #ConfigArgs+=" --with-o2ib=/usr/src/mlnx-ofa_kernel-2610.0.60-1"
+fi
+
 ## currently openSUSE only supports the client packages
 #if [ "$BuildServer" == "true" ];
 #then
 ## for the server support build we need to disable another check
 #sed -i 's/! grep -q define\[\[\:space\:\]\]\*HAVE_SERVER_SUPPORT config.h 2> \/dev\/null/false/g'  $Buildpath/lustre.spec.in
-#./configure --enable-server --enable-client --with-linux=/usr/src/kernels/$versionLinux
+#ConfigArgs+=" --enable-server"
 #else
 ## currently supports only client builds
-./configure --disable-server --enable-client --with-linux=/usr/src/$versionLinux --with-linux-obj=/usr/src/$versionLinux-obj/x86_64/default
-
+ConfigArgs+=" --disable-server"
 #fi
+
+echo "check configure config:"
+echo $ConfigArgs
+
+./configure $ConfigArgs 2>&1 | tee lustre_congfigure.log
 
 
 ## make regular rpms
-make rpms
+make rpms 2>&1 | tee lustre_make_rpm.log
 mkdir -p $Buildpath-rpm
 mv ./*.rpm $Buildpath-rpm/
 
 ## make dkms rpms
-make dkms-rpm
+make dkms-rpm 2>&1 | tee lustre_make_dkms-rpm.log
 mkdir -p $Buildpath-dkms-rpm
 mv ./*.rpm $Buildpath-dkms-rpm/
 
