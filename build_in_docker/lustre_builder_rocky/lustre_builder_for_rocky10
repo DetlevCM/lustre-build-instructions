@@ -35,7 +35,7 @@ RUN dnf install -y keyutils keyutils-libs keyutils-libs-devel
 RUN dnf config-manager --set-enabled highavailability
 RUN dnf install -y resource-agents
 
-## seem to be missing in 10.3
+## seems to be missing in 10.3
 RUN dnf install -y checkpolicy
 
 ## as we copy git repos around
