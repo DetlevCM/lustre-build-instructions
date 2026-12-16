@@ -106,7 +106,7 @@ RockyVersioStep2="${RockyVersionStep//_/.}"
 RockyVersion="${RockyVersioStep2:2}"
 
 
-CleanupSrcModules="true"
+CleanupSrcModules="false"
 if [ $CleanupSrcModules == "true" ] ; then
 ## remove traces of previous packages:
 dnf remove -y kernel-devel kernel-core kernel-modules kernel-modules-core
@@ -161,7 +161,8 @@ if [ ! -f /build/kernel-$versionLinux.rpm ]; then
 wget http://dl.rockylinux.org/vault/rocky/$RockyVersion/BaseOS/x86_64/os/Packages/k/kernel-$versionLinux.rpm
 fi
 
-dnf install -y kernel-rpm-macros
+# kernel-rpm-macros come with the dockerfile
+#dnf install -y kernel-rpm-macros
 # doesn't seem to be kernel dependent:
 # /build/kernel-rpm-macros-$versionLinux.rpm \
 
@@ -180,8 +181,22 @@ dnf install -y \
 fi
 
 else
+## the choice is between the default up to date kernel and a specific kernel
+## instead of having the up to date kernel in the container, it lay be a good idea
+## to only install kernel dependencies in bash, all the more given that the user
+## will probably want a specific version anyway
+
+dnf install -y \
+  kernel-devel \
+  kernel-abi-stablelists \
+  kernel-core \
+  kernel-debuginfo \
+  kernel-modules \
+  kernel-modules-core \
+  kernel
+
 ## else get an set the version from the container
-Linux=$(ls /usr/src/kernels/) # get devel version from container
+versionLinux=$(ls /usr/src/kernels/)  # get devel version from container
 fi
 
 
@@ -246,31 +261,26 @@ sed -i 's/BuildRequires: kernel >= /#BuildRequires: kernel >= /g' $Buildpath/lus
 
 ./autogen.sh
 
-ConfigArgs=""
-ConfigArgs +=" --with-linux=/usr/src/kernels/$versionLinux"
+ConfigArgs=" --enable-client"
+ConfigArgs+=" --with-linux=/usr/src/kernels/$versionLinux"
 
 if [ "$BuildServer" == "true" ]; then
+  ## for the server support build we need to disable another check
+  sed -i 's/! grep -q define\[\[\:space\:\]\]\*HAVE_SERVER_SUPPORT config.h 2> \/dev\/null/false/g'  $Buildpath/lustre.spec.in
 
-## for the server support build we need to disable another check
-sed -i 's/! grep -q define\[\[\:space\:\]\]\*HAVE_SERVER_SUPPORT config.h 2> \/dev\/null/false/g'  $Buildpath/lustre.spec.in
-
-
-if [ "$BuildWithDoca" == "true" ] ; then
-  ConfigArgs +=" --with-o2ib=/usr/src/mlnx-ofa_kernel-2610.0.60-1"
+  if [ "$BuildWithDoca" == "true" ] ; then
+    ConfigArgs+=" --enable-multiple-lnds=yes"
+    #ConfigArgs+=" --with-o2ib=/usr/src/mlnx-ofa_kernel-2610.0.60-1"
+  fi
+    ConfigArgs+=" --enable-server"
+  else
+  ConfigArgs+=" --disable-server"
 fi
 
-./configure \
-  --enable-server \
-  --enable-client \
-    $ConfigArgs \
-    2>&1 | tee lustre_congfigure.log
-else
-./configure \
-  --disable-server \
-  --enable-client \
-    $ConfigArgs \
-    2>&1 | tee lustre_congfigure.log
-fi
+echo "check configure config:"
+echo $ConfigArgs
+
+./configure $ConfigArgs 2>&1 | tee lustre_congfigure.log
 
 
 ## make regular rpms
